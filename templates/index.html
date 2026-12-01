@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Intrusion Detection System</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        header {
+            margin-bottom: 35px;
+        }
+
+        header h1 {
+            font-size: 28px;
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #94a3b8;
+        }
+
+        .status {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: #14532d;
+            color: white;
+            font-size: 13px;
+        }
+
+        .panel {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border: 1px solid #334155;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 8px;
+            color: #cbd5e1;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            background: #0f172a;
+            color: white;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 12px 22px;
+            background: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #result {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            background: #0f172a;
+            border: 1px solid #475569;
+        }
+
+        .normal {
+            color: #4ade80;
+        }
+
+        .anomalous {
+            color: #f87171;
+        }
+
+        .note {
+            color: #94a3b8;
+            font-size: 13px;
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+        .stat-card {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+        }
+
+        .stat-card h3 {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .stat-card p {
+            font-size: 28px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+        th {
+            position: sticky;
+            top: 0;
+            background: #1e293b;
+            z-index: 2;
+        }
+        th {
+            position: sticky;
+            top: 0;
+            background: #1e293b;
+            z-index: 2;
+        }
+        /* Independent scrolling for all history tables */
+        .history-scroll {
+            height: 300px;
+            overflow-y: scroll;
+            overflow-x: auto;
+            margin-top: 20px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            scrollbar-gutter: stable;
+        }
+
+        .history-scroll table {
+            width: 100%;
+            min-width: 750px;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .history-scroll thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: #1e293b;
+        }
+
+        .history-scroll::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        .history-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        .history-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 8px;
+        }
+
+        .history-scroll::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <header>
+        <h1>Web Application Intrusion Detection System</h1>
+        <p>Machine Learning-Based HTTP Request Anomaly Detection</p>
+
+        <div class="status">
+            {% if model_available %}
+                ● ML Model Loaded
+            {% else %}
+                ● ML Model Unavailable
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="panel">
+        <h2>Security Overview</h2>
+
+        <div id="statsContainer" style="
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        ">
+            <div class="stat-card">
+                <h3>Total Requests</h3>
+                <p id="totalRequests">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Normal Requests</h3>
+                <p id="normalRequests">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Anomalous Requests</h3>
+                <p id="anomalousRequests">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Anomaly Detection Rate</h3>
+                <p id="detectionRate">0%</p>
+            </div>
+        </div>
+
+        <button onclick="loadStats()">Refresh Statistics</button>
+    </section>
+    
+
+    <section class="card">
+        <h2>Attack Simulation Center</h2>
+
+        <p>
+            Generate controlled HTTP request samples
+            and evaluate the ML intrusion detector.
+        </p>
+
+        <div class="form-group">
+            <label for="simulationCount">
+                Requests per category
+            </label>
+
+            <select id="simulationCount">
+                <option value="1">1 Request</option>
+                <option value="2">2 Requests</option>
+                <option value="5">5 Requests</option>
+            </select>
+        </div>
+
+        <button onclick="runSimulation()">
+            Run Attack Simulation
+        </button>
+
+        <div id="simulationResults"></div>
+    </section>
+
+
+    <section class="panel">
+        <h2>HTTP Request Analyzer</h2>
+
+        <label for="method">HTTP Method</label>
+        <select id="method">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>DELETE</option>
+            <option>PATCH</option>
+        </select>
+
+        <label for="url">Request URL</label>
+        <input
+            type="text"
+            id="url"
+            placeholder="Example: http://localhost:8080/index.jsp"
+        >
+
+        <label for="body">Request Body (optional)</label>
+        <textarea
+            id="body"
+            placeholder="Enter HTTP request body here..."
+        ></textarea>
+
+        <button id="analyzeBtn" onclick="analyzeRequest()">
+            Analyze Request
+        </button>
+
+        <div id="result">
+            <h2 id="classification"></h2>
+            <p id="decisionScore"></p>
+            <p id="riskScore"></p>
+            <p class="note">
+                The risk indicator is a transformed SVM decision score,
+                not a calibrated probability.
+            </p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Detection History</h2>
+
+        <button onclick="loadHistory()">Refresh History</button>
+
+        <div class="history-scroll">
+            <table>
+                <thead>
+                    <tr style="color: #38bdf8;">
+                        <th style="padding: 12px;">Timestamp</th>
+                        <th style="padding: 12px;">Method</th>
+                        <th style="padding: 12px;">Path</th>
+                        <th style="padding: 12px;">Classification</th>
+                        <th style="padding: 12px;">Risk Indicator</th>
+                    </tr>
+                </thead>
+
+                <tbody id="historyTable">
+                    <tr>
+                        <td colspan="5" style="padding: 12px;">
+                            Click Refresh History to load records.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    
+    <section class="panel">
+        <h2>Security Alert History</h2>
+
+        <p class="note">
+            Displays anomalous HTTP requests flagged by the ML detection system.
+        </p>
+
+        <button onclick="loadAlerts()">Refresh Alerts</button>
+
+        <div class="history-scroll">
+            <table>
+                <thead>
+                    <tr style="color: #38bdf8;">
+                        <th style="padding: 12px;">Timestamp</th>
+                        <th style="padding: 12px;">Severity</th>
+                        <th style="padding: 12px;">Method</th>
+                        <th style="padding: 12px;">Path</th>
+                        <th style="padding: 12px;">Classification</th>
+                        <th style="padding: 12px;">Risk Indicator</th>
+                    </tr>
+                </thead>
+
+                <tbody id="alertsTable">
+                    <tr>
+                        <td colspan="6" style="padding: 12px;">
+                            Click Refresh Alerts to load security alerts.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+async function analyzeRequest() {
+    const method = document.getElementById("method").value;
+    const url = document.getElementById("url").value.trim();
+    const body = document.getElementById("body").value;
+    const button = document.getElementById("analyzeBtn");
+    const resultBox = document.getElementById("result");
+
+    if (!url) {
+        alert("Please enter a request URL.");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Analyzing...";
+    resultBox.style.display = "none";
+
+    try {
+        const response = await fetch("/api/detect", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ method, url, body })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Detection failed.");
+        }
+
+        const classification = document.getElementById("classification");
+        classification.textContent = "Classification: " + data.classification;
+        classification.className =
+            data.prediction === 1 ? "anomalous" : "normal";
+
+        document.getElementById("decisionScore").textContent =
+            "SVM Decision Score: " + data.decision_score;
+
+        document.getElementById("riskScore").textContent =
+            "Risk Indicator: " + data.risk_score + "%";
+
+        resultBox.style.display = "block";
+        await loadAlerts();
+        await loadHistory();
+        await loadStats();
+
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Analyze Request";
+    }
+}
+
+async function loadHistory() {
+    const table = document.getElementById("historyTable");
+    table.textContent = "Loading detection history...";
+
+    try {
+        const response = await fetch("/api/history");
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load history.");
+        }
+
+        table.textContent = "";
+
+        if (data.records.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = 5;
+            cell.textContent = "No detection records found.";
+            cell.style.padding = "12px";
+            row.appendChild(cell);
+            table.appendChild(row);
+            return;
+        }
+
+        data.records.forEach(record => {
+            const row = document.createElement("tr");
+
+            const values = [
+                record.timestamp,
+                record.method,
+                record.path || record.url || "-",
+                record.classification,
+                record.risk_score + "%"
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                cell.style.padding = "12px";
+                cell.style.borderTop = "1px solid #334155";
+                row.appendChild(cell);
+            });
+
+            const classificationCell = row.children[3];
+
+            classificationCell.style.color =
+                record.classification === "Anomalous"
+                    ? "#f87171"
+                    : "#4ade80";
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        table.textContent = "Error: " + error.message;
+    }
+}
+
+
+async function loadAlerts() {
+    const table = document.getElementById("alertsTable");
+
+    table.textContent = "Loading security alerts...";
+
+    try {
+        const response = await fetch("/api/alerts");
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load alerts.");
+        }
+
+        table.textContent = "";
+
+        if (data.alerts.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+
+            cell.colSpan = 6;
+            cell.textContent = "No security alerts found.";
+            cell.style.padding = "12px";
+
+            row.appendChild(cell);
+            table.appendChild(row);
+            return;
+        }
+
+        data.alerts.forEach(alert => {
+            const row = document.createElement("tr");
+
+            const values = [
+                alert.timestamp,
+                alert.severity,
+                alert.method,
+                alert.path,
+                alert.classification,
+                alert.risk_score + "%"
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+
+                cell.textContent = value;
+                cell.style.padding = "12px";
+                cell.style.borderTop = "1px solid #334155";
+
+                row.appendChild(cell);
+            });
+
+            row.children[1].style.color = "#f87171";
+            row.children[1].style.fontWeight = "bold";
+            row.children[4].style.color = "#f87171";
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        table.textContent = "Error: " + error.message;
+    }
+}
+
+
+async function loadStats() {
+    try {
+        const response = await fetch("/api/stats");
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load statistics.");
+        }
+
+        document.getElementById("totalRequests").textContent =
+            data.total_requests;
+
+        document.getElementById("normalRequests").textContent =
+            data.normal_requests;
+
+        document.getElementById("anomalousRequests").textContent =
+            data.anomalous_requests;
+
+        document.getElementById("detectionRate").textContent =
+            data.detection_rate + "%";
+
+    } catch (error) {
+        console.error("Statistics loading error:", error);
+    }
+}
+
+
+
+async function runSimulation() {
+    const count = Number(
+        document.getElementById("simulationCount").value
+    );
+
+    const resultsContainer =
+        document.getElementById("simulationResults");
+
+    resultsContainer.textContent = "Running simulation...";
+
+    try {
+        const response = await fetch("/api/simulate", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                count_per_category: count
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Simulation failed.");
+        }
+
+        resultsContainer.textContent = "";
+
+        const heading = document.createElement("h3");
+        heading.textContent =
+            `Simulation completed: ${data.successful}/${data.total_simulated} successful`;
+
+        resultsContainer.appendChild(heading);
+
+        // Category-wise summary
+        const summaryHeading = document.createElement("h4");
+        summaryHeading.textContent = "Category-wise Results";
+        resultsContainer.appendChild(summaryHeading);
+
+        const table = document.createElement("table");
+        table.style.width = "100%";
+        table.style.borderCollapse = "collapse";
+
+        const headers = [
+            "Attack Category",
+            "Total",
+            "Normal",
+            "Anomalous",
+            "Successful"
+        ];
+
+        const headerRow = document.createElement("tr");
+
+        headers.forEach(header => {
+            const th = document.createElement("th");
+            th.textContent = header;
+            th.style.padding = "10px";
+            th.style.borderBottom = "1px solid #475569";
+            headerRow.appendChild(th);
+        });
+
+        table.appendChild(headerRow);
+
+        Object.entries(data.summary).forEach(([category, stats]) => {
+            const row = document.createElement("tr");
+
+            [
+                category,
+                stats.total,
+                stats.normal,
+                stats.anomalous,
+                stats.successful
+            ].forEach(value => {
+                const td = document.createElement("td");
+                td.textContent = value;
+                td.style.padding = "10px";
+                td.style.textAlign = "center";
+                td.style.borderBottom = "1px solid #334155";
+                row.appendChild(td);
+            });
+
+            table.appendChild(row);
+        });
+
+        resultsContainer.appendChild(table);
+
+        const failed = document.createElement("p");
+        failed.textContent = `Failed requests: ${data.failed}`;
+        resultsContainer.appendChild(failed);
+
+        // Refresh dashboard data
+        await loadStats();
+        await loadHistory();
+        await loadAlerts();
+
+    } catch (error) {
+        resultsContainer.textContent =
+            "Simulation error: " + error.message;
+    }
+}
+
+
+
+document.addEventListener("DOMContentLoaded", () => {
+    // Load dashboard data immediately.
+    loadStats();
+    loadHistory();
+    loadAlerts();
+
+    // Automatically refresh dashboard data every 5 seconds.
+    setInterval(() => {
+        loadStats();
+        loadHistory();
+        loadAlerts();
+    }, 5000);
+});
+
+</script>
+
+</body>
+</html>
